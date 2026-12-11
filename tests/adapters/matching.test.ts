@@ -56,6 +56,22 @@ describe("matchScore / matchesQuery", () => {
     expect(matchesQuery("leche", "Lechuga costina")).toBe(false);
   });
 
+  it("empareja plurales en -ces con su singular en -ce o en -z (#27)", () => {
+    expect(matchScore("dulces", "Dulce de Leche Colun 1 kg")).toBe(1);
+    expect(matchScore("dulce de leche", "Dulces de leche surtidos")).toBe(1);
+    expect(matchScore("galletas dulces", "Galletas Dulce Costa")).toBe(1);
+    expect(matchScore("nueces", "Nuez mariposa 200 g")).toBe(1);
+    expect(matchScore("lapices", "Lápiz grafito")).toBe(1);
+    expect(matchScore("arroz", "Arroz grado 2")).toBe(1);
+  });
+
+  it("mantiene los sinónimos que terminan en -z", () => {
+    expect(matchesQuery("choclo", "Maíz dulce en conserva")).toBe(true);
+    expect(matchesQuery("maiz", "Choclo congelado")).toBe(true);
+    // "maiz" NO debe matchear "maicena".
+    expect(matchesQuery("maiz", "Maicena 200 g")).toBe(false);
+  });
+
   it("acepta parcial con umbral menor para queries largas", () => {
     expect(matchesQuery("yogurt griego natural", "Yogurt Griego", 0.6)).toBe(true);
   });

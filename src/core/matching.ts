@@ -78,11 +78,16 @@ const PHRASE_CANON: Array<[string, string[]]> = [
   ["toallanova", ["toalla de papel", "toalla nova"]],
 ];
 
-/** term normalizado -> conjunto de equivalentes (incluye el propio término). */
+/**
+ * Raíz canónica (ver `canonicalStem`) -> conjunto de equivalentes (incluye el
+ * propio término). Las claves pasan por la misma canonización que los tokens,
+ * porque `tokensMatch` compara raíces: "maiz" y "cabritas" se guardan como las
+ * raíces que produce `tokens`.
+ */
 const SYNONYMS: Map<string, Set<string>> = (() => {
   const map = new Map<string, Set<string>>();
   for (const group of SYNONYM_GROUPS) {
-    const norm = group.map((t) => normalizeText(t));
+    const norm = group.map((t) => canonicalStem(normalizeText(t)));
     for (const term of norm) {
       const set = map.get(term) ?? new Set<string>();
       for (const other of norm) set.add(other);
@@ -119,13 +124,28 @@ export function singularize(word: string): string {
   return word;
 }
 
-/** Raíz canónica de un token: normalizado + singular. */
+/**
+ * Singular canónico de una palabra ya normalizada. Además de `singularize`,
+ * lleva la terminación "-ce" a "-z": "-ces" puede venir de un singular en "-z"
+ * (nueces -> nuez) o en "-ce" (dulces -> dulce), y sin mirar un diccionario no
+ * se sabe cuál. Con una sola forma, dulce/dulces/nuez/nueces convergen (#27).
+ * Se canoniza hacia "-z" y no hacia "-ce" porque "-ce" crea subcadenas nuevas:
+ * "maiz" -> "maice" emparejaría "maicena" por inclusión en `matchScore`.
+ */
+function canonicalStem(word: string): string {
+  const singular = singularize(word);
+  if (singular.length > 3 && singular.endsWith("ce"))
+    return singular.slice(0, -2) + "z";
+  return singular;
+}
+
+/** Raíz canónica de un token: normalizado + singular canónico. */
 function stem(token: string): string {
-  return singularize(normalizeText(token));
+  return canonicalStem(normalizeText(token));
 }
 
 /**
- * Tokens significativos de un texto: normalizados, singularizados, sin
+ * Tokens significativos de un texto: normalizados, en singular canónico, sin
  * stopwords ni tokens de 1 caracter. Preserva números (ej. "1kg", "500").
  */
 export function tokens(text: string): string[] {
@@ -133,7 +153,7 @@ export function tokens(text: string): string[] {
     .split(/[^a-z0-9]+/i)
     .map((t) => t.trim())
     .filter((t) => t.length > 1 && !STOPWORDS.has(t))
-    .map((t) => singularize(t));
+    .map((t) => canonicalStem(t));
 }
 
 /** ¿Dos tokens (ya "stemmed") son equivalentes por igualdad o sinónimo? */
